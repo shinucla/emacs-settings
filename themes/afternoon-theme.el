@@ -583,7 +583,27 @@
    `(term-color-blue    ((,class (:foreground ,blue :background ,blue))))
    `(term-color-magenta ((,class (:foreground ,purple :background ,purple))))
    `(term-color-cyan    ((,class (:foreground ,aqua :background ,aqua))))
-   `(term-color-white   ((,class (:foreground ,background :background ,background)))))
+   `(term-color-white   ((,class (:foreground ,background :background ,background))))
+
+   ;; ANSI colors (Eat, compilation, grep, ... on Emacs 28+).
+   ;; Without these, `ansi-color-blue' falls back to Emacs's default
+   ;; "blue2"/"blue1", which is nearly invisible on this background.
+   `(ansi-color-black          ((,class (:foreground ,comment))))
+   `(ansi-color-red            ((,class (:foreground ,red))))
+   `(ansi-color-green          ((,class (:foreground ,green))))
+   `(ansi-color-yellow         ((,class (:foreground ,yellow))))
+   `(ansi-color-blue           ((,class (:foreground ,blue))))
+   `(ansi-color-magenta        ((,class (:foreground ,purple))))
+   `(ansi-color-cyan           ((,class (:foreground ,aqua))))
+   `(ansi-color-white          ((,class (:foreground ,foreground))))
+   `(ansi-color-bright-black   ((,class (:foreground ,comment))))
+   `(ansi-color-bright-red     ((,class (:foreground "#ff6b6b"))))
+   `(ansi-color-bright-green   ((,class (:foreground "DarkOliveGreen2"))))
+   `(ansi-color-bright-yellow  ((,class (:foreground "LightGoldenrod1"))))
+   `(ansi-color-bright-blue    ((,class (:foreground "LightSkyBlue1"))))
+   `(ansi-color-bright-magenta ((,class (:foreground "#e0b0ff"))))
+   `(ansi-color-bright-cyan    ((,class (:foreground "Cyan1"))))
+   `(ansi-color-bright-white   ((,class (:foreground "white")))))
 
   (custom-theme-set-variables
    'afternoon
