@@ -108,12 +108,18 @@ reusing the live buffer."
     (with-current-buffer buf
       (setq default-directory root)
       (unless (derived-mode-p 'eat-mode)
-        (eat-mode))
+        (eat-mode)))
+    ;; Display the buffer first: `eat-exec' sets the process size from the
+    ;; window showing it, and starts the shell with `stty rows/columns'
+    ;; using that size.  Starting it before pop-to-buffer leaves the pty
+    ;; at 80x24, and the later resize can race with that `stty', leaving
+    ;; the CLI and Eat with different screen sizes.
+    (pop-to-buffer buf)
+    (with-current-buffer buf
       (unless (and eat-terminal
                    (eat-term-parameter eat-terminal 'eat--process))
         (eat-exec buf (buffer-name) "/usr/bin/env" nil
-                  (list "sh" "-c" program))))
-    (pop-to-buffer buf)))
+                  (list "sh" "-c" program))))))
 
 ;;;###autoload
 (defun my/agent-vterm (program)
@@ -307,8 +313,42 @@ from recentering the window when new output arrives."
               (lambda () (interactive) (vterm-send-key "c" nil nil t)))
   (define-key vterm-mode-map (kbd "C-c C-t") #'vterm-copy-mode))
 
+;; Eat 0.9.4 misparses a CUP with a single parameter (`ESC [ n H', and
+;; likewise `ESC [ n f'): it reads the parameter as the column and leaves
+;; the row at 1, so `ESC [ 5 H' lands on row 1, column 5 instead of row 5,
+;; column 1.  Claude Code's fullscreen renderer positions rows with this
+;; form, which collapses the logo and the footer onto the top line.
+;; Rewrite single-parameter CUP to the equivalent two-parameter form
+;; before Eat parses it, carrying a split escape sequence over chunks.
+(defvar-local my/agent--eat-csi-carry "")
+
+(defun my/agent--eat-rewrite-single-cup (output)
+  "Rewrite single-parameter CUP sequences in OUTPUT for Eat 0.9.4."
+  (let* ((str (concat my/agent--eat-csi-carry output))
+         (tail-start (and (string-match "\e[^\e]*\\'" str)
+                          (match-beginning 0))))
+    (setq my/agent--eat-csi-carry "")
+    (when (and tail-start
+               (string-match-p "\\`\e\\(?:\\[[0-9]*\\)?\\'"
+                               (substring str tail-start)))
+      (setq my/agent--eat-csi-carry (substring str tail-start)
+            str (substring str 0 tail-start)))
+    (replace-regexp-in-string
+     "\e\\[\\([0-9]+\\)\\([Hf]\\)"
+     "\e[\\1;1\\2"
+     str)))
+
+(defun my/agent--eat-rewrite-single-cup-advice (original output)
+  "Rewrite broken CUP sequences in OUTPUT before ORIGINAL parses them."
+  (funcall original (my/agent--eat-rewrite-single-cup output)))
+
 (with-eval-after-load 'eat
   (add-hook 'eat-mode-hook #'my/agent--show-nobreak-space-as-space)
+
+  (unless (advice-member-p #'my/agent--eat-rewrite-single-cup-advice
+                           'eat--t-handle-output)
+    (advice-add 'eat--t-handle-output :around
+                #'my/agent--eat-rewrite-single-cup-advice))
 
   ;; Eat ships terminfo in the ncurses 6 format.  macOS has ncurses 5.7,
   ;; which cannot read it, so `clear' and `tput' fail in an Eat buffer.
